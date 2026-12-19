@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101e26">
+  <title>Hội An · Living Diorama</title>
+  <style>
+    :root { color-scheme: dark; --gold: #f2ce91; --edge: clamp(22px,3vw,54px); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101e26; color: #fff7e7; font: 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; user-select: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    header, footer { position: fixed; inset-inline: var(--edge); display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+    header { top: max(var(--edge),env(safe-area-inset-top)); }
+    footer { bottom: max(var(--edge),env(safe-area-inset-bottom)); height: 56px; }
+    .place, .actions, .hint, .modes, button { display: flex; align-items: center; }
+    .place { gap: 14px; text-shadow: 0 2px 9px #0005; }
+    .lantern { width: 38px; height: 62px; color: var(--gold); }
+    h1 { font: normal 39px/1 Georgia, "Times New Roman", serif; margin: 0; letter-spacing: -.035em; }
+    .place span { display: block; font-size: 10px; font-weight: 500; letter-spacing: .39em; margin: 8px 0 0 3px; color: var(--gold); }
+    .actions { gap: 12px; }
+    .actions, .modes { pointer-events: auto; }
+    svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+    button { justify-content: center; color: inherit; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+    button:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+    .actions button, .modes { background: #101b22a6; border: 1px solid #f9ecd33b; border-radius: 999px; backdrop-filter: blur(18px); box-shadow: 0 4px 16px #080e141a; }
+    .actions button { width: 46px; height: 46px; }
+    button:hover { background: #fff4dc1a; border-color: #f9ecd380; }
+    .modes { position: absolute; left: 50%; transform: translateX(-50%); padding: 5px; gap: 2px; }
+    .modes button { height: 44px; width: 106px; gap: 9px; border-radius: 999px; font-weight: 500; color: #f0eee9; }
+    .modes button[aria-pressed="true"] { background: #f2d4a0; color: #29251e; }
+    .actions [aria-pressed="true"] .off, .actions [aria-pressed="false"] .on { display: none; }
+    .hint { gap: 10px; color: #e1e4e4cc; font-size: 13px; letter-spacing: .01em; }
+    .hint i { background: currentColor; width: 3px; height: 3px; border-radius: 50%; margin: 0 2px; }
+    .hint svg { width: 18px; height: 20px; }
+    #error { position: fixed; top: 45%; width: 100%; text-align: center; padding: 20px; }
+    @media (max-width: 920px), (pointer: coarse) { .hint { visibility: hidden; } }
+    @media (max-width: 640px), (max-height: 510px) {
+      :root { --edge: 18px; }
+      .place { gap: 9px; }
+      .lantern { width: 29px; height: 49px; }
+      h1 { font-size: 30px; }
+      .place span { font-size: 8px; margin-top: 6px; }
+      .actions { gap: 8px; }
+      .actions button { width: 40px; height: 40px; }
+      .modes button { width: 86px; height: 39px; font-size: 13px; gap: 6px; }
+    }
+    @media (max-width: 560px) {
+      footer .actions { position: absolute; right: 0; bottom: 76px; }
+      .modes button { width: min(28vw,96px); height: 44px; }
+    }
+    body:not(.town) .explore, #stick, .walking .orbit-tip, body:not(.walking) .walk-tip { display: none; }
+    .actions .explore { width: auto; padding: 0 17px; gap: 9px; font-weight: 500; }
+    #walk { color: #231e17; background: #f2d4a0; }
+    #walk:hover { background: #ffe8bc; }
+    .walking::before, .town::before {
+      content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(#09131c40, transparent 17%, transparent 83%, #09131c44);
+    }
+    header, footer, #status, #stick, #error { z-index: 2; }
+    .walk-tip, .walking .place { text-shadow: 0 1px 4px #000, 0 0 16px #000b; }
+    .walk-tip { color: #fff5e2; }
+    #status { position: fixed; top: 17%; left: 50%; transform: translateX(-50%); background: #111d25ec; padding: 12px 22px; border-radius: 20px; text-align: center; width: max-content; max-width: 92vw; pointer-events: none; }
+    body.dropping::after { content: "Drop a .glb character here"; display: grid; place-items: center; position: fixed; inset: 15px; background: #08131ddd; color: var(--gold); font-size: 21px; border: 2px dashed; border-radius: 22px; z-index: 3; pointer-events: none; }
+    @media (pointer: coarse) {
+      .walking #stick { display: grid; place-items: center; position: fixed; left: 26px; bottom: 96px; width: 106px; height: 106px; background: #14232c77; border: 1px solid #ffe9be70; border-radius: 50%; touch-action: none; }
+      #stick span { background: #f2d4a0dc; width: 46px; height: 46px; border-radius: 50%; pointer-events: none; }
+    }
+    @media (max-width: 850px) {
+      #character span { display: none; }
+      #character { padding: 0; width: 44px; }
+    }
+    @media (max-width: 520px) {
+      .town header .actions { gap: 6px; }
+      #character { width: 40px; }
+      #walk { padding: 0 12px; font-size: 13px; gap: 5px; }
+      .town #fullscreen { display: none; }
+    }
+    @media (max-width: 380px) {
+      .town #walk svg, .town .lantern { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas aria-label="Animated relief of Hội An, Vietnam. Drag to orbit, scroll or pinch to zoom. Use arrow keys, plus, minus and Home for keyboard navigation."></canvas>
+  <header>
+    <div class="place">
+      <svg class="lantern" viewBox="0 0 40 66" stroke-width="1.35" aria-hidden="true">
+        <path d="M20 1v6M14 7h12v4H14zM14 11C-5 17 0 35 16 44h8c16-9 21-27 2-33M16 44v3h8v-3M20 47v5"/>
+        <path d="M17 11C6 20 10 35 18 44m5-33c11 9 7 24-1 33M20 11v33M2 23q18 6 36 0M5 33q15 5 30 0"/>
+        <path d="M20 52v12m-2-11-1 9m5-9 1 9M17 51h6"/>
+      </svg>
+      <div><h1>Hội An</h1><span>VIETNAM</span></div>
+    </div>
+    <div class="actions">
+      <button class="explore" id="character" title="Choose or drop a .glb character" aria-label="Load GLB character">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m3-13v6m-3-3h6"/></svg>
+        <span>Character</span>
+      </button>
+      <input id="file" type="file" hidden accept=".glb">
+      <button class="explore" id="walk" title="Walk around (W)" aria-pressed="false">
+        <svg class="off" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 12 1-4 5-1 3 5 4 1m-7-6-2 7 5 3 1 5m-6-8-1 4-4 4"/></svg>
+        <svg class="on" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+        <span>Walk</span>
+      </button>
+      <button id="sound" title="Ambient sound" aria-label="Ambient sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M11 4 5.8 9H2v6h3.8l5.2 5z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5a10 10 0 0 1 0 14"/></svg>
+      </button>
+      <button id="fullscreen" title="Full screen" aria-label="Full screen" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path class="off" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path class="on" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg>
+      </button>
+    </div>
+  </header>
+  <footer>
+    <div class="hint orbit-tip">
+      <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>
+      Drag to orbit <i></i> Scroll to zoom
+    </div>
+    <div class="hint walk-tip">WASD to move <i></i> Drag to look</div>
+    <div class="modes" role="group" aria-label="Time of day">
+      <button aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.3 4.3l2.1 2.1m11.2 11.2 2.1 2.1m0-15.4-2.1 2.1M6.4 17.6l-2.1 2.1"/></svg>Day</button>
+      <button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M6 17a6 6 0 1 1 12 0M2 12l1.5.5M6 6l1 1.5M12 3v3m6 0-1 1.5m5 4.5-1.5.5"/></svg>Dusk</button>
+      <button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8ZM17 2v6m-3-3h6m1 4v2m-1-1h2"/></svg>Night</button>
+    </div>
+    <div class="actions">
+      <button id="reset" aria-label="Reset view" title="Reset view (Home)">
+        <svg viewBox="0 0 24 24"><path d="M3.5 4.5v6h6M4 10a8.5 8.5 0 1 1 .8 6"/></svg>
+      </button>
+      <button id="pause" aria-label="Pause motion" title="Pause motion" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke-width="1"><path class="off" d="M6.5 5h3v14h-3zm8 0h3v14h-3z"/><path class="on" d="M7 4.5 19 12 7 19.5Z"/></svg>
+      </button>
+    </div>
+  </footer>
+  <div id="stick"><span></span></div>
+  <div id="status" role="status" hidden></div>
+  <p id="error" role="alert" hidden>Unable to load the diorama. Open this file in a browser with WebGL 2 enabled.</p>
+  <script>location.replace('index.html')</script>
+</body>
+</html>
